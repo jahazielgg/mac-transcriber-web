@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Transcriptor de Clases</title>
+<script src="/static/vendor/marked.js"></script>
 <style>
   :root {
     --bg-editor: #1e1e1e;
@@ -93,49 +94,49 @@
   }
   .icon-btn:hover { background: var(--bg-hover); color: var(--text); }
 
-  .course {
-    user-select: none;
-  }
-  .course-row {
+  .tree-root { user-select: none; padding-bottom: 8px; }
+  .tree-folder, .tree-file { user-select: none; }
+
+  .tree-row {
     display: flex;
     align-items: center;
-    padding: 4px 8px 4px 10px;
-    cursor: pointer;
     gap: 4px;
+    padding: 4px 8px 4px 8px;
+    cursor: pointer;
     white-space: nowrap;
   }
-  .course-row:hover { background: var(--bg-hover); }
-  .course-row .arrow {
+  .tree-row:hover { background: var(--bg-hover); }
+  .tree-row.active { background: var(--bg-active); color: var(--text); }
+  .tree-row .arrow {
     width: 14px;
     color: var(--text-dim);
     font-size: 10px;
     transition: transform 0.1s;
     flex-shrink: 0;
   }
-  .course-row.open .arrow { transform: rotate(90deg); }
-  .course-row .course-icon { color: var(--accent-bright); }
-  .course-row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
-  .course-row .add-class-btn { opacity: 0; }
-  .course-row:hover .add-class-btn { opacity: 1; }
+  .tree-row.open > .arrow { transform: rotate(90deg); }
+  .tree-row .folder-icon { color: var(--accent-bright); }
+  .tree-row .file-icon { color: var(--green); font-size: 12px; }
+  .tree-row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
+  .tree-row.file-row { color: var(--text-dim); }
+  .tree-row.file-row.non-md { opacity: 0.65; cursor: default; }
+  .tree-row .row-actions { display: flex; gap: 2px; opacity: 0; }
+  .tree-row:hover .row-actions { opacity: 1; }
+  .tree-row .row-actions .icon-btn { font-size: 12px; padding: 1px 3px; }
 
-  .class-list { display: none; }
-  .class-list.open { display: block; }
-  .class-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 8px 3px 32px;
-    cursor: pointer;
-    white-space: nowrap;
-    color: var(--text-dim);
+  .tree-row.drag-over-target {
+    outline: 1px dashed var(--accent-bright);
+    outline-offset: -2px;
+    background: rgba(55, 148, 255, 0.12);
   }
-  .class-row:hover { background: var(--bg-hover); }
-  .class-row.active { background: var(--bg-active); color: var(--text); }
-  .class-row .file-icon { color: var(--green); font-size: 12px; }
-  .class-row .name { overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
+  .tree-row[draggable="true"] { cursor: grab; }
+  .tree-row.dragging { opacity: 0.4; }
+
+  .tree-children { display: none; }
+  .tree-children.open { display: block; }
 
   .inline-input {
-    margin: 2px 8px 2px 28px;
+    margin: 2px 8px;
     display: flex;
   }
   .inline-input input {
@@ -262,6 +263,32 @@
     transition: width 0.08s linear;
   }
 
+  .upload-progress-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 20px;
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border);
+    font-size: 11.5px;
+    color: var(--text-dim);
+  }
+  .upload-progress-track {
+    flex: 1;
+    max-width: 320px;
+    height: 6px;
+    background: var(--bg-active);
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .upload-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent-bright);
+    transition: width 0.2s linear;
+  }
+
   .setup-audio-btn {
     background: none;
     border: 1px solid var(--border);
@@ -272,6 +299,99 @@
     font-size: 12px;
   }
   .setup-audio-btn:hover { background: var(--bg-hover); color: var(--text); }
+  .setup-audio-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    width: 340px;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+    overflow: hidden;
+  }
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--bg-titlebar);
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--text);
+  }
+  .modal-body {
+    padding: 16px;
+  }
+  .modal-status {
+    font-size: 12.5px;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+    min-height: 1.4em;
+  }
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+  }
+  .switch-row input {
+    width: 36px;
+    height: 20px;
+    cursor: pointer;
+  }
+  .modal-hint {
+    margin: 14px 0 0;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--text-dim);
+  }
+
+  .modal-wide { width: 420px; max-height: 85vh; overflow-y: auto; }
+  .settings-section {
+    padding-bottom: 16px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-section:last-of-type { border-bottom: none; }
+  .settings-section-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .settings-field {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12.5px;
+    color: var(--text);
+  }
+  .settings-field > span { display: block; margin-bottom: 4px; color: var(--text-dim); }
+  .settings-field select {
+    width: 100%;
+    background: var(--bg-active);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 5px 8px;
+    border-radius: 4px;
+    font-size: 12.5px;
+  }
+  .settings-field input[type="range"] { width: 100%; }
 
   .device-select {
     background: var(--bg-active);
@@ -288,9 +408,10 @@
     flex: 1;
     overflow-y: auto;
     padding: 24px 40px;
-    font-family: var(--font-mono);
-    font-size: 13.5px;
-    line-height: 1.9;
+    font-family: var(--font-ui);
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--text);
   }
   .transcript .placeholder {
     color: var(--text-dim);
@@ -299,13 +420,74 @@
     text-align: center;
     margin-top: 80px;
   }
-  .transcript h1 {
-    font-family: var(--font-ui);
-    font-size: 22px;
+  .transcript h1, .transcript h2, .transcript h3,
+  .transcript h4, .transcript h5, .transcript h6 {
     color: white;
+    margin: 22px 0 10px;
+  }
+  .transcript h1 {
+    font-size: 22px;
     border-bottom: 1px solid var(--border);
     padding-bottom: 10px;
+    margin-top: 4px;
+  }
+  .transcript h2 { font-size: 19px; }
+  .transcript h3 { font-size: 16.5px; }
+  .transcript h4, .transcript h5, .transcript h6 { font-size: 14.5px; }
+  .transcript p {
+    margin: 0 0 14px;
+  }
+  .transcript ul, .transcript ol {
+    margin: 0 0 14px;
+    padding-left: 26px;
+  }
+  .transcript li {
     margin-bottom: 4px;
+  }
+  .transcript blockquote {
+    margin: 0 0 14px;
+    padding: 4px 14px;
+    border-left: 3px solid var(--accent);
+    color: var(--text-dim);
+    font-style: italic;
+  }
+  .transcript blockquote p:last-child {
+    margin-bottom: 0;
+  }
+  .transcript table {
+    border-collapse: collapse;
+    margin: 0 0 14px;
+    font-size: 13px;
+  }
+  .transcript th, .transcript td {
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    text-align: left;
+  }
+  .transcript th {
+    background: var(--bg-active);
+  }
+  .transcript code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    background: var(--bg-active);
+    border-radius: 3px;
+    padding: 1px 5px;
+  }
+  .transcript pre {
+    background: var(--bg-titlebar);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    overflow-x: auto;
+    margin: 0 0 14px;
+  }
+  .transcript pre code {
+    background: none;
+    padding: 0;
+  }
+  .transcript a {
+    color: var(--accent-bright);
   }
   .transcript .meta {
     font-family: var(--font-ui);
@@ -314,17 +496,67 @@
     margin: 2px 0;
   }
   .transcript .line {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    font-family: var(--font-mono);
+    line-height: 1.9;
     margin-bottom: 2px;
   }
   .transcript .ts {
+    flex-shrink: 0;
     color: var(--accent-bright);
     font-weight: 600;
-    margin-right: 8px;
   }
-  .transcript .rule {
+  .transcript .line-text {
+    flex: 1;
+    min-width: 0;
+    cursor: text;
+    border-radius: 3px;
+  }
+  .transcript .line-text:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .transcript .line-edit {
+    flex: 1;
+    min-width: 0;
+    background: var(--bg-active);
+    border: 1px solid var(--accent-bright);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    line-height: 1.9;
+    padding: 0 4px;
+    resize: none;
+    overflow: hidden;
+  }
+  .transcript hr {
     border: none;
     border-top: 1px solid var(--border);
     margin: 16px 0;
+  }
+
+  .transcript.drag-over {
+    outline: 2px dashed var(--accent-bright);
+    outline-offset: -8px;
+    background: rgba(55, 148, 255, 0.06);
+  }
+
+  .transcript-img {
+    display: block;
+    max-width: 100%;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    margin: 6px 0 16px;
+  }
+
+  .drop-indicator {
+    height: 3px;
+    margin: 4px 0;
+    border-radius: 2px;
+    background: var(--accent-bright);
+    box-shadow: 0 0 6px var(--accent-bright);
   }
 
   .statusbar {
@@ -356,10 +588,13 @@
   <div class="body">
     <div class="sidebar" id="sidebar">
       <div class="sidebar-header">
-        <span>Cursos</span>
-        <button class="icon-btn" id="newCourseBtn" title="Nuevo curso">＋</button>
+        <span>Workspace</span>
+        <span>
+          <button class="icon-btn" id="newRootFolderBtn" title="Nueva carpeta">📁＋</button>
+          <button class="icon-btn" id="newRootFileBtn" title="Nueva clase">＋</button>
+        </span>
       </div>
-      <div id="coursesContainer"></div>
+      <div id="treeContainer" class="tree-root"></div>
     </div>
 
     <div class="editor-area">
@@ -375,12 +610,21 @@
             <div class="level-meter-track"><div class="level-meter-fill" id="levelFill"></div></div>
           </div>
           <select class="device-select" id="deviceSelect" title="Fuente de audio"></select>
+          <input type="file" id="audioUploadInput" accept="audio/*,video/*" style="display:none;">
+          <button class="setup-audio-btn" id="uploadAudioBtn" title="Transcribe un audio o video ya grabado, sin límite de duración">📤 Subir audio</button>
           <button class="setup-audio-btn" id="setupAudioBtn">⚙ Configurar audio</button>
+          <button class="setup-audio-btn" id="transcriptionSettingsBtn" title="Elegir modelo de whisper.cpp y duración de fragmento">🧠 Modelo</button>
           <button class="record-btn" id="recordBtn" disabled>
             <span class="rec-dot"></span>
             <span id="recordBtnLabel">Grabar</span>
           </button>
         </div>
+      </div>
+
+      <div class="upload-progress-bar" id="uploadProgressBar" style="display:none;">
+        <span id="uploadProgressLabel">Subiendo…</span>
+        <div class="upload-progress-track"><div class="upload-progress-fill" id="uploadProgressFill"></div></div>
+        <span id="uploadProgressPercent"></span>
       </div>
 
       <div class="transcript" id="transcript">
@@ -395,8 +639,78 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="audioModalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <span>⚙ Configuración de audio</span>
+      <button class="icon-btn" id="audioModalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-status" id="audioModalStatus">Comprobando estado…</div>
+      <label class="switch-row">
+        <span>🔊 Escuchar por mis bocinas</span>
+        <input type="checkbox" id="speakerSwitch">
+      </label>
+      <p class="modal-hint">
+        La transcripción funciona igual esté activado o no — esto solo
+        controla si además vas a <em>escuchar</em> el audio por tus
+        bocinas mientras se transcribe.
+      </p>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="transcriptionModalOverlay">
+  <div class="modal modal-wide">
+    <div class="modal-header">
+      <span>🧠 Modelo de transcripción</span>
+      <button class="icon-btn" id="transcriptionModalClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="settings-section">
+        <div class="settings-section-title">Grabación en vivo</div>
+        <label class="settings-field">
+          <span>Modelo</span>
+          <select id="liveModelSelect"></select>
+        </label>
+        <p class="modal-hint" id="liveModelNote"></p>
+        <label class="settings-field">
+          <span>Duración del fragmento (<span id="liveChunkValue"></span>s)</span>
+          <input type="range" id="liveChunkInput">
+        </label>
+        <p class="modal-hint">
+          Más corto = texto aparece más rápido, pero corta más palabras a
+          la mitad entre fragmentos. Más largo = mejor contexto por
+          fragmento, pero tarda más en aparecer — y si es demasiado largo
+          para tu Mac, la transcripción puede empezar a atrasarse respecto
+          a la clase real.
+        </p>
+      </div>
+      <div class="settings-section">
+        <div class="settings-section-title">Audios subidos</div>
+        <label class="settings-field">
+          <span>Modelo</span>
+          <select id="uploadModelSelect"></select>
+        </label>
+        <p class="modal-hint" id="uploadModelNote"></p>
+        <label class="settings-field">
+          <span>Duración del fragmento (<span id="uploadChunkValue"></span>s)</span>
+          <input type="range" id="uploadChunkInput">
+        </label>
+        <p class="modal-hint">
+          Aquí no hay presión de tiempo real, así que fragmentos más largos
+          suelen dar mejor calidad (más contexto), a cambio de que el texto
+          vaya apareciendo en tandas más espaciadas mientras procesa.
+        </p>
+      </div>
+      <div class="modal-status" id="transcriptionModalStatus"></div>
+      <button class="record-btn" id="transcriptionSaveBtn" style="width:100%; justify-content:center;">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <script>
-const coursesContainer = document.getElementById('coursesContainer');
+const treeContainer = document.getElementById('treeContainer');
 const transcript = document.getElementById('transcript');
 const tabBar = document.getElementById('tabBar');
 const recordBtn = document.getElementById('recordBtn');
@@ -406,11 +720,34 @@ const levelFill = document.getElementById('levelFill');
 const setupAudioBtn = document.getElementById('setupAudioBtn');
 const statusText = document.getElementById('statusText');
 const deviceSelect = document.getElementById('deviceSelect');
+const audioModalOverlay = document.getElementById('audioModalOverlay');
+const audioModalClose = document.getElementById('audioModalClose');
+const audioModalStatus = document.getElementById('audioModalStatus');
+const speakerSwitch = document.getElementById('speakerSwitch');
+const uploadAudioBtn = document.getElementById('uploadAudioBtn');
+const audioUploadInput = document.getElementById('audioUploadInput');
+const uploadProgressBar = document.getElementById('uploadProgressBar');
+const uploadProgressLabel = document.getElementById('uploadProgressLabel');
+const uploadProgressFill = document.getElementById('uploadProgressFill');
+const uploadProgressPercent = document.getElementById('uploadProgressPercent');
+const transcriptionSettingsBtn = document.getElementById('transcriptionSettingsBtn');
+const transcriptionModalOverlay = document.getElementById('transcriptionModalOverlay');
+const transcriptionModalClose = document.getElementById('transcriptionModalClose');
+const transcriptionModalStatus = document.getElementById('transcriptionModalStatus');
+const liveModelSelect = document.getElementById('liveModelSelect');
+const liveModelNote = document.getElementById('liveModelNote');
+const liveChunkInput = document.getElementById('liveChunkInput');
+const liveChunkValue = document.getElementById('liveChunkValue');
+const uploadModelSelect = document.getElementById('uploadModelSelect');
+const uploadModelNote = document.getElementById('uploadModelNote');
+const uploadChunkInput = document.getElementById('uploadChunkInput');
+const uploadChunkValue = document.getElementById('uploadChunkValue');
+const transcriptionSaveBtn = document.getElementById('transcriptionSaveBtn');
 
-let currentCourse = null;
-let currentClass = null;
+let currentPath = null;
 let ws = null;
 let isRecording = false;
+let isUploading = false;
 
 // ---------- Selección de dispositivo de entrada (mic, BlackHole, etc.) ----------
 async function loadAudioDevices() {
@@ -468,77 +805,110 @@ async function checkStatus() {
 }
 checkStatus();
 
-// ---------- Cursos ----------
-async function loadCourses() {
-  const res = await fetch('/api/courses');
-  const courses = await res.json();
-  coursesContainer.innerHTML = '';
-  if (courses.length === 0) {
-    const empty = document.createElement('div');
-    empty.className = 'empty-state';
-    empty.textContent = 'Sin cursos aún. Crea uno con el botón ＋.';
-    coursesContainer.appendChild(empty);
-    return;
-  }
-  courses.forEach(course => coursesContainer.appendChild(buildCourseNode(course)));
+// ---------- Árbol de archivos (workspace/) ----------
+// Un árbol de verdad, no solo "Curso > Clase": cualquier carpeta puede
+// tener subcarpetas o clases, a cualquier profundidad, y todo se puede
+// arrastrar para reorganizar — como un explorador de archivos normal.
+function encodePath(path) {
+  return path.split('/').map(encodeURIComponent).join('/');
 }
 
-function buildCourseNode(courseName) {
+function parentOf(path) {
+  const idx = path.lastIndexOf('/');
+  return idx === -1 ? '' : path.slice(0, idx);
+}
+
+const expandedPaths = new Set();
+
+async function loadTree() {
+  const res = await fetch('/api/tree');
+  const nodes = await res.json();
+  treeContainer.innerHTML = '';
+  if (nodes.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    empty.textContent = 'Workspace vacío. Crea una carpeta o clase con los botones ＋ de arriba.';
+    treeContainer.appendChild(empty);
+    return;
+  }
+  nodes.forEach(node => treeContainer.appendChild(renderTreeNode(node, 0)));
+}
+
+function renderTreeNode(node, depth) {
+  return node.type === 'folder' ? buildFolderNode(node, depth) : buildFileNode(node, depth);
+}
+
+function buildFolderNode(node, depth) {
   const wrapper = document.createElement('div');
-  wrapper.className = 'course';
+  wrapper.className = 'tree-folder';
 
   const row = document.createElement('div');
-  row.className = 'course-row';
+  row.className = 'tree-row folder-row';
+  row.style.paddingLeft = `${8 + depth * 14}px`;
+  row.draggable = true;
+  row.dataset.path = node.path;
+  row.dataset.type = 'folder';
+  const isImgFolder = /_img$/.test(node.name);
   row.innerHTML = `
     <span class="arrow">▶</span>
-    <span class="course-icon">📁</span>
-    <span class="name">${courseName}</span>
-    <button class="icon-btn add-class-btn" title="Nueva clase">＋</button>
+    <span class="folder-icon">${isImgFolder ? '🖼️' : '📁'}</span>
+    <span class="name">${escapeHtml(prettifyFolderName(node.name))}</span>
+    <span class="row-actions">
+      <button class="icon-btn add-folder-btn" title="Nueva subcarpeta">📁＋</button>
+      <button class="icon-btn add-file-btn" title="Nueva clase">＋</button>
+    </span>
   `;
 
-  const classList = document.createElement('div');
-  classList.className = 'class-list';
+  const childrenWrap = document.createElement('div');
+  childrenWrap.className = 'tree-children';
+  node.children.forEach(child => childrenWrap.appendChild(renderTreeNode(child, depth + 1)));
+
+  const isOpen = expandedPaths.has(node.path);
+  if (isOpen) {
+    row.classList.add('open');
+    childrenWrap.classList.add('open');
+    row.querySelector('.arrow').textContent = '▼';
+  }
 
   row.addEventListener('click', (e) => {
-    if (e.target.classList.contains('add-class-btn')) return;
-    const isOpen = row.classList.toggle('open');
-    classList.classList.toggle('open', isOpen);
-    row.querySelector('.arrow').textContent = isOpen ? '▼' : '▶';
-    if (isOpen) loadClasses(courseName, classList);
+    if (e.target.closest('.row-actions')) return;
+    const nowOpen = row.classList.toggle('open');
+    childrenWrap.classList.toggle('open', nowOpen);
+    row.querySelector('.arrow').textContent = nowOpen ? '▼' : '▶';
+    if (nowOpen) expandedPaths.add(node.path); else expandedPaths.delete(node.path);
   });
 
-  row.querySelector('.add-class-btn').addEventListener('click', (e) => {
+  row.querySelector('.add-folder-btn').addEventListener('click', (e) => {
     e.stopPropagation();
     if (!row.classList.contains('open')) row.click();
-    showInlineInput(classList, 'Nombre de la clase…', async (name) => {
-      const res = await fetch(`/api/courses/${encodeURIComponent(courseName)}/classes`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name })
-      });
-      const data = await res.json();
-      await loadClasses(courseName, classList);
-      if (data.filename) openClass(courseName, data.filename, classList);
-    });
+    showInlineInput(childrenWrap, 'Nombre de la carpeta…', (name) => createFolderAt(node.path, name));
+  });
+  row.querySelector('.add-file-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!row.classList.contains('open')) row.click();
+    showInlineInput(childrenWrap, 'Nombre de la clase…', (name) => createFileAt(node.path, name));
   });
 
+  wireDragSource(row, node.path, 'folder');
+  wireDropTarget(row, node.path);
+
   wrapper.appendChild(row);
-  wrapper.appendChild(classList);
+  wrapper.appendChild(childrenWrap);
   return wrapper;
 }
 
-async function loadClasses(courseName, container) {
-  const res = await fetch(`/api/courses/${encodeURIComponent(courseName)}/classes`);
-  const files = await res.json();
-  container.querySelectorAll('.class-row').forEach(el => el.remove());
-
-  files.forEach(filename => {
-    const row = document.createElement('div');
-    row.className = 'class-row';
-    row.innerHTML = `<span class="file-icon">◆</span><span class="name">${prettifyFilename(filename)}</span>`;
-    row.addEventListener('click', () => openClass(courseName, filename, container, row));
-    container.appendChild(row);
-  });
+function buildFileNode(node, depth) {
+  const row = document.createElement('div');
+  const isMd = node.name.endsWith('.md');
+  row.className = 'tree-row file-row' + (isMd ? '' : ' non-md');
+  row.style.paddingLeft = `${8 + depth * 14}px`;
+  row.draggable = true;
+  row.dataset.path = node.path;
+  row.dataset.type = 'file';
+  row.innerHTML = `<span class="file-icon">${isMd ? '◆' : '📄'}</span><span class="name">${escapeHtml(isMd ? prettifyFilename(node.name) : node.name)}</span>`;
+  if (isMd) row.addEventListener('click', () => openFile(node.path, row));
+  wireDragSource(row, node.path, 'file');
+  return row;
 }
 
 function prettifyFilename(filename) {
@@ -547,6 +917,17 @@ function prettifyFilename(filename) {
   if (!m) return filename;
   const [, y, mo, d, h, mi, name] = m;
   return `${name.replace(/_/g, ' ')} (${d}/${mo}, ${h}:${mi})`;
+}
+
+function prettifyFolderName(name) {
+  // Las carpetas de imágenes se autogeneran con el nombre completo de la
+  // clase (con fecha y hora incluidas), igual que los archivos .md — se
+  // les da el mismo tratamiento para no mostrar el timestamp crudo:
+  // 2026-08-24_1030_NombreClase_img -> NombreClase — imágenes (24/08, 10:30)
+  const m = name.match(/^(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})_(.+)_img$/);
+  if (!m) return name;
+  const [, y, mo, d, h, mi, base] = m;
+  return `${base.replace(/_/g, ' ')} — imágenes (${d}/${mo}, ${h}:${mi})`;
 }
 
 function showInlineInput(container, placeholder, onSubmit) {
@@ -571,73 +952,319 @@ function showInlineInput(container, placeholder, onSubmit) {
   input.addEventListener('blur', () => setTimeout(() => wrap.remove(), 150));
 }
 
-document.getElementById('newCourseBtn').addEventListener('click', () => {
-  showInlineInput(coursesContainer, 'Nombre del curso…', async (name) => {
-    await fetch('/api/courses', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name })
-    });
-    await loadCourses();
+async function createFolderAt(parentPath, name) {
+  const res = await fetch('/api/folders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ parent: parentPath, name })
   });
+  const data = await res.json();
+  if (!res.ok) { alert('No se pudo crear la carpeta: ' + (data.error || 'error desconocido')); return; }
+  expandedPaths.add(parentPath);
+  await loadTree();
+}
+
+async function createFileAt(parentPath, name) {
+  const res = await fetch('/api/files', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ parent: parentPath, name })
+  });
+  const data = await res.json();
+  if (!res.ok) { alert('No se pudo crear la clase: ' + (data.error || 'error desconocido')); return; }
+  expandedPaths.add(parentPath);
+  await loadTree();
+  if (data.path) {
+    const row = treeContainer.querySelector(`.file-row[data-path="${CSS.escape(data.path)}"]`);
+    openFile(data.path, row);
+  }
+}
+
+document.getElementById('newRootFolderBtn').addEventListener('click', () => {
+  showInlineInput(treeContainer, 'Nombre de la carpeta…', (name) => createFolderAt('', name));
+});
+document.getElementById('newRootFileBtn').addEventListener('click', () => {
+  showInlineInput(treeContainer, 'Nombre de la clase…', (name) => createFileAt('', name));
 });
 
-// ---------- Abrir clase ----------
-async function openClass(courseName, filename, listContainer, rowEl) {
+// ---------- Mover archivos/carpetas (arrastrar y soltar) ----------
+let dragSourcePath = null;
+
+function wireDragSource(el, path, type) {
+  el.addEventListener('dragstart', (e) => {
+    if (isRecording || isUploading) { e.preventDefault(); return; }
+    dragSourcePath = path;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', path);
+    el.classList.add('dragging');
+  });
+  el.addEventListener('dragend', () => {
+    dragSourcePath = null;
+    el.classList.remove('dragging');
+    document.querySelectorAll('.drag-over-target').forEach(r => r.classList.remove('drag-over-target'));
+  });
+}
+
+function wireDropTarget(el, folderPath) {
+  el.addEventListener('dragover', (e) => {
+    if (!dragSourcePath || dragSourcePath === folderPath) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    el.classList.add('drag-over-target');
+  });
+  el.addEventListener('dragleave', () => el.classList.remove('drag-over-target'));
+  el.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    el.classList.remove('drag-over-target');
+    if (!dragSourcePath || dragSourcePath === folderPath) return;
+    await moveItem(dragSourcePath, folderPath);
+  });
+}
+
+async function moveItem(source, targetFolder) {
+  const res = await fetch('/api/move', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ source, target_folder: targetFolder })
+  });
+  const data = await res.json();
+  if (!res.ok) { alert('No se pudo mover: ' + (data.error || 'error desconocido')); return; }
+  if (currentPath === source) currentPath = data.path;
+  expandedPaths.add(targetFolder);
+  await loadTree();
+}
+
+// soltar en el fondo del árbol (fuera de cualquier fila) mueve a la raíz del workspace
+treeContainer.addEventListener('dragover', (e) => {
+  if (e.target !== treeContainer || !dragSourcePath) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+});
+treeContainer.addEventListener('drop', async (e) => {
+  if (e.target !== treeContainer || !dragSourcePath) return;
+  e.preventDefault();
+  await moveItem(dragSourcePath, '');
+});
+
+// ---------- Abrir una clase ----------
+async function openFile(path, rowEl) {
   if (isRecording) {
     alert('Detén la grabación actual antes de cambiar de clase.');
     return;
   }
-  currentCourse = courseName;
-  currentClass = filename;
+  currentPath = path;
 
-  document.querySelectorAll('.class-row').forEach(r => r.classList.remove('active'));
+  document.querySelectorAll('.file-row').forEach(r => r.classList.remove('active'));
   if (rowEl) rowEl.classList.add('active');
 
-  const res = await fetch(`/api/courses/${encodeURIComponent(courseName)}/classes/${encodeURIComponent(filename)}`);
+  const res = await fetch(`/api/files/${encodePath(path)}`);
   const data = await res.json();
   renderTranscript(data.content);
 
-  tabBar.innerHTML = `<div class="tab"><span class="file-icon">◆</span>${prettifyFilename(filename)}</div>`;
-  statusText.textContent = `${courseName} / ${prettifyFilename(filename)}`;
+  const filename = path.slice(path.lastIndexOf('/') + 1);
+  const label = prettifyFilename(filename);
+  tabBar.innerHTML = `<div class="tab"><span class="file-icon">◆</span>${escapeHtml(label)}</div>`;
+  statusText.textContent = `${parentOf(path).split('/').pop() || 'Workspace'} / ${label}`;
   recordBtn.disabled = false;
   recordBtnLabel.textContent = 'Grabar';
   recordBtn.classList.remove('recording');
 }
 
+// El markdown de una clase se renderiza con marked.js (soporta encabezados,
+// listas, negritas/cursivas dentro del texto, citas, tablas, etc. — el
+// parser casero anterior solo reconocía 5 patrones exactos y descartaba
+// todo lo demás en silencio). Se mantienen dos casos especiales: el bloque
+// de metadatos (Curso/Fecha/Inicio/Fin) y las líneas de transcripción en
+// vivo con timestamp, para conservar su estilo distintivo.
+function buildImageUrl(relPath) {
+  if (/^([a-z]+:)?\/\//i.test(relPath) || relPath.startsWith('/')) return relPath;
+  // las imágenes de una clase se guardan relativas a la carpeta que la
+  // contiene, así que hay que anclarlas ahí, no a la raíz del workspace.
+  const folder = parentOf(currentPath);
+  const fullRel = folder ? `${folder}/${relPath}` : relPath;
+  return `/workspace/${encodePath(fullRel)}`;
+}
+
+marked.use({
+  renderer: {
+    image(href, title, text) {
+      const url = buildImageUrl(href);
+      return `<img src="${url}" alt="${escapeHtml(text || '')}" class="transcript-img">`;
+    }
+  }
+});
+marked.setOptions({ gfm: true, breaks: false });
+
+const META_LINE_RE = /^\*\*[^*:]+:\*\*/;
+const TIMESTAMP_LINE_RE = /^\*\*\[(.+?)\]\*\*\s*(.*)$/;
+
+function normalizeBlockSpacing(md) {
+  // Los archivos que genera esta app no siempre traen línea en blanco
+  // alrededor de "**Fin:**" o antes de la siguiente línea de transcripción
+  // en vivo — sin eso, un parser de markdown real los fusiona con el
+  // párrafo anterior (o peor, "**Fin:** ...\n---" se interpreta como un
+  // encabezado setext) en vez de tratarlos como bloques propios.
+  return md
+    .replace(/(\*\*Fin:\*\*[^\n]*)\n(?!\n)/g, '$1\n\n')
+    .replace(/([^\n])\n(\*\*\[)/g, '$1\n\n$2')
+    .replace(/\n{3,}/g, '\n\n');
+}
+
 function renderTranscript(mdContent) {
   transcript.innerHTML = '';
-  const lines = mdContent.split('\n');
-  lines.forEach(line => {
-    if (line.startsWith('# ')) {
-      const h = document.createElement('h1');
-      h.textContent = line.slice(2);
-      transcript.appendChild(h);
-    } else if (line.startsWith('**') && line.includes(':**')) {
-      const p = document.createElement('div');
-      p.className = 'meta';
-      p.textContent = line.replace(/\*\*/g, '').replace(/ {2}$/, '');
-      transcript.appendChild(p);
-    } else if (line.trim() === '---') {
-      transcript.appendChild(document.createElement('hr')).className = 'rule';
-    } else if (line.startsWith('**[')) {
-      appendLiveLine(line);
+  const content = normalizeBlockSpacing(mdContent);
+  const tokens = marked.lexer(content);
+  let searchPos = 0;
+
+  tokens.forEach(token => {
+    const idx = content.indexOf(token.raw, searchPos);
+    const lineIndex = idx === -1 ? null : content.slice(0, idx).split('\n').length - 1;
+    if (idx !== -1) searchPos = idx + token.raw.length;
+
+    let el = null;
+    const rawLines = token.raw.split('\n').filter(l => l.trim() !== '');
+
+    if (token.type === 'paragraph' && rawLines.length > 0 && rawLines.every(l => META_LINE_RE.test(l))) {
+      // bloque de metadatos: Curso / Fecha / Inicio / Fin
+      const wrap = document.createElement('div');
+      rawLines.forEach(l => {
+        const div = document.createElement('div');
+        div.className = 'meta';
+        div.textContent = l.replace(/\*\*/g, '').replace(/\s{2,}$/, '');
+        wrap.appendChild(div);
+      });
+      transcript.appendChild(wrap);
+      el = wrap;
+    } else if (token.type === 'paragraph' && TIMESTAMP_LINE_RE.test(token.raw.trim())) {
+      el = appendLiveLine(token.raw.trim());
+    } else {
+      const html = marked.parser([token]);
+      const wrap = document.createElement('div');
+      wrap.innerHTML = html;
+      if (wrap.children.length > 0) {
+        while (wrap.firstChild) transcript.appendChild(wrap.firstChild);
+        el = transcript.lastElementChild;
+      }
     }
+    if (el && lineIndex !== null) el.dataset.lineIndex = lineIndex;
   });
   transcript.scrollTop = transcript.scrollHeight;
 }
 
-function appendLiveLine(rawLine) {
+function appendImageElement(url) {
+  const img = document.createElement('img');
+  img.className = 'transcript-img';
+  img.src = url;
+  transcript.appendChild(img);
+  transcript.scrollTop = transcript.scrollHeight;
+  return img;
+}
+
+function appendLiveLine(rawLine, lineIndex) {
   const m = rawLine.match(/^\*\*\[(.+?)\]\*\*\s*(.*)$/);
   const div = document.createElement('div');
   div.className = 'line';
   if (m) {
-    div.innerHTML = `<span class="ts">${m[1]}</span>${escapeHtml(m[2])}`;
+    const ts = document.createElement('span');
+    ts.className = 'ts';
+    ts.textContent = m[1];
+    const textSpan = document.createElement('span');
+    textSpan.className = 'line-text';
+    textSpan.textContent = m[2];
+    div.appendChild(ts);
+    div.appendChild(textSpan);
+    wireLineTextClick(div, textSpan);
   } else {
     div.textContent = rawLine;
   }
   transcript.appendChild(div);
   transcript.scrollTop = transcript.scrollHeight;
+  if (lineIndex !== undefined && lineIndex !== null) div.dataset.lineIndex = lineIndex;
+  return div;
+}
+
+// ---------- Corregir una línea transcrita (click para editar) ----------
+// Cada corrección se guarda con un PATCH dirigido solo a esa línea (por su
+// índice en el archivo), protegido en el backend por un lock compartido con
+// la escritura en vivo — así se puede corregir mientras se sigue
+// transcribiendo, sin bloquear ni perder texto de ninguno de los dos lados.
+function wireLineTextClick(lineDiv, textSpan) {
+  textSpan.addEventListener('click', () => startEditingLine(lineDiv, textSpan));
+}
+
+function autoResizeTextarea(el) {
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
+}
+
+function startEditingLine(lineDiv, textSpan) {
+  if (lineDiv.classList.contains('editing')) return;
+  const lineIndex = lineDiv.dataset.lineIndex;
+  if (lineIndex === undefined) return; // aún no sabemos su posición real en el archivo
+
+  lineDiv.classList.add('editing');
+  const originalText = textSpan.textContent;
+
+  const textarea = document.createElement('textarea');
+  textarea.className = 'line-edit';
+  textarea.value = originalText;
+  textSpan.replaceWith(textarea);
+  autoResizeTextarea(textarea);
+  textarea.focus();
+  textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+  textarea.addEventListener('input', () => autoResizeTextarea(textarea));
+
+  let settled = false;
+
+  function finishWith(text) {
+    const span = document.createElement('span');
+    span.className = 'line-text';
+    span.textContent = text;
+    textarea.replaceWith(span);
+    wireLineTextClick(lineDiv, span);
+    lineDiv.classList.remove('editing');
+    return span;
+  }
+
+  async function commit() {
+    if (settled) return;
+    settled = true;
+    const newText = textarea.value.trim().replace(/\s+/g, ' ');
+    if (!newText || newText === originalText) {
+      finishWith(originalText);
+      return;
+    }
+    const span = finishWith(newText); // optimista: se ve al instante
+    try {
+      const res = await fetch(`/api/files/${encodePath(currentPath)}/lines/${lineIndex}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: newText })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'error desconocido');
+    } catch (err) {
+      alert('No se pudo guardar la corrección: ' + err.message);
+      span.textContent = originalText;
+    }
+  }
+
+  function cancel() {
+    if (settled) return;
+    settled = true;
+    finishWith(originalText);
+  }
+
+  textarea.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      commit();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      cancel();
+    }
+  });
+  textarea.addEventListener('blur', commit);
 }
 
 function escapeHtml(s) {
@@ -646,32 +1273,379 @@ function escapeHtml(s) {
   return d.innerHTML;
 }
 
-setupAudioBtn.addEventListener('click', async () => {
-  setupAudioBtn.disabled = true;
-  setupAudioBtn.textContent = '⚙ Configurando…';
+// ---------- Insertar imágenes (arrastrar una captura o pegarla con Cmd+V) ----------
+// Al arrastrar, una línea sigue el cursor mostrando exactamente dónde caerá
+// la imagen (como en Notion), y se inserta ahí en el documento — no siempre
+// al final. Mientras grabas se desactiva ese reposicionamiento (para no
+// arriesgar a pisar líneas que la transcripción en vivo siga agregando) y
+// la imagen simplemente se agrega al final.
+let dragDepth = 0;
+const dropIndicator = document.createElement('div');
+dropIndicator.className = 'drop-indicator';
+
+function getInsertionTarget(clientY) {
+  const children = Array.from(transcript.children).filter(el => el !== dropIndicator);
+  for (const child of children) {
+    const rect = child.getBoundingClientRect();
+    if (clientY < rect.top + rect.height / 2) return child;
+  }
+  return null; // después del último bloque
+}
+
+function computeAfterLine(target) {
+  let prev = target ? target.previousElementSibling : transcript.lastElementChild;
+  while (prev === dropIndicator) prev = prev.previousElementSibling;
+  if (!prev || prev.dataset.lineIndex === undefined) return null;
+  return parseInt(prev.dataset.lineIndex, 10);
+}
+
+transcript.addEventListener('dragenter', (e) => {
+  if (!currentPath) return;
+  e.preventDefault();
+  dragDepth++;
+  transcript.classList.add('drag-over');
+});
+
+transcript.addEventListener('dragover', (e) => {
+  if (!currentPath) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy'; // activa el indicador nativo "+" verde de macOS
+  if (isRecording) return; // sin reposicionamiento en vivo
+  const target = getInsertionTarget(e.clientY);
+  if (target) transcript.insertBefore(dropIndicator, target);
+  else transcript.appendChild(dropIndicator);
+});
+
+transcript.addEventListener('dragleave', () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) {
+    transcript.classList.remove('drag-over');
+    dropIndicator.remove();
+  }
+});
+
+transcript.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  transcript.classList.remove('drag-over');
+  const insertBeforeEl = dropIndicator.isConnected ? dropIndicator.nextElementSibling : null;
+  const afterLine = (!isRecording && dropIndicator.isConnected) ? computeAfterLine(insertBeforeEl) : null;
+  dropIndicator.remove();
+  if (!currentPath) return;
+  const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+  for (const file of files) {
+    await uploadClassImage(file, afterLine);
+  }
+});
+
+document.addEventListener('paste', async (e) => {
+  if (!currentPath) return;
+  const items = Array.from(e.clipboardData?.items || []).filter(it => it.type.startsWith('image/'));
+  if (items.length === 0) return;
+  e.preventDefault();
+  for (const item of items) {
+    const file = item.getAsFile();
+    if (file) await uploadClassImage(file, null); // Cmd+V siempre va al final
+  }
+});
+
+async function uploadClassImage(file, afterLine) {
+  const formData = new FormData();
+  formData.append('file', file);
+  if (afterLine !== null && afterLine !== undefined) {
+    formData.append('after_line', afterLine);
+  }
+  const res = await fetch(`/api/files/${encodePath(currentPath)}/images`, {
+    method: 'POST',
+    body: formData
+  });
+  const data = await res.json();
+  if (!data.url) {
+    alert('No se pudo subir la imagen: ' + (data.error || 'error desconocido'));
+    return;
+  }
+  if (isRecording) {
+    // No recargamos todo el documento durante la grabación: podría pisar
+    // en pantalla líneas que el websocket ya agregó pero aún no están en
+    // el archivo (se escriben cada pocos segundos, no al instante).
+    appendImageElement(data.url);
+  } else {
+    const contentRes = await fetch(`/api/files/${encodePath(currentPath)}`);
+    const contentData = await contentRes.json();
+    renderTranscript(contentData.content);
+    const inserted = Array.from(transcript.querySelectorAll('.transcript-img')).find(img => img.getAttribute('src') === data.url);
+    if (inserted) inserted.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+}
+
+// ---------- Subir un audio para transcribir (sin límite de duración) ----------
+// El archivo se sube entero y luego se procesa en el servidor en fragmentos;
+// cada fragmento transcrito llega por WebSocket y se agrega al documento
+// apenas está listo, en vez de esperar a que termine todo el audio.
+uploadAudioBtn.addEventListener('click', () => {
+  if (!currentPath) {
+    alert('Abre una clase primero.');
+    return;
+  }
+  if (isRecording) {
+    alert('Detén la grabación en vivo antes de subir un audio.');
+    return;
+  }
+  if (isUploading) {
+    alert('Ya hay un audio transcribiéndose — espera a que termine.');
+    return;
+  }
+  audioUploadInput.value = '';
+  audioUploadInput.click();
+});
+
+audioUploadInput.addEventListener('change', () => {
+  const file = audioUploadInput.files[0];
+  if (file) startAudioUpload(file);
+});
+
+function setUploadProgress(percent, label) {
+  uploadProgressFill.style.width = Math.max(0, Math.min(100, percent)) + '%';
+  uploadProgressLabel.textContent = label;
+  uploadProgressPercent.textContent = percent != null ? `${Math.round(percent)}%` : '';
+}
+
+function formatMinSec(totalSeconds) {
+  const s = Math.max(0, Math.round(totalSeconds || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const mm = h > 0 ? String(m).padStart(2, '0') : String(m);
+  const ss = String(sec).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+async function startAudioUpload(file) {
+  isUploading = true;
+  recordBtn.disabled = true;
+  uploadAudioBtn.disabled = true;
+  uploadProgressBar.style.display = 'flex';
+  setUploadProgress(0, `Subiendo "${file.name}"…`);
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  let jobId;
   try {
-    const res = await fetch('/api/setup-audio', { method: 'POST' });
+    const res = await fetch(`/api/files/${encodePath(currentPath)}/audio-transcription`, {
+      method: 'POST',
+      body: formData
+    });
     const data = await res.json();
-    alert(data.message);
+    if (!data.job_id) throw new Error(data.error || 'No se pudo iniciar la transcripción');
+    jobId = data.job_id;
+  } catch (err) {
+    alert('No se pudo subir el audio: ' + err.message);
+    finishAudioUpload();
+    return;
+  }
+
+  const uploadWs = new WebSocket(`ws://${location.host}/ws/upload-progress/${jobId}`);
+  const uploadedPath = currentPath; // por si cambian de clase mientras corre (no debería, están deshabilitados los controles)
+
+  uploadWs.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === 'status') {
+      setUploadProgress(uploadProgressFill.style.width.replace('%', '') || 0, msg.message);
+    } else if (msg.type === 'progress') {
+      const percent = msg.total > 0 ? (msg.elapsed / msg.total) * 100 : 0;
+      setUploadProgress(percent, `Transcribiendo "${file.name}": ${formatMinSec(msg.elapsed)} / ${formatMinSec(msg.total)}`);
+    } else if (msg.type === 'line') {
+      if (currentPath === uploadedPath) {
+        appendLiveLine(`**[${msg.timestamp}]** ${msg.text}`, msg.line_index);
+      }
+    } else if (msg.type === 'done') {
+      setUploadProgress(100, 'Listo.');
+      finishAudioUpload();
+      if (currentPath === uploadedPath) {
+        fetch(`/api/files/${encodePath(currentPath)}`)
+          .then(r => r.json())
+          .then(d => renderTranscript(d.content));
+      }
+    } else if (msg.type === 'error') {
+      alert('Error transcribiendo el audio: ' + msg.message);
+      finishAudioUpload();
+    }
+  };
+
+  uploadWs.onerror = () => {
+    alert('Se perdió la conexión mientras se transcribía el audio.');
+    finishAudioUpload();
+  };
+}
+
+function finishAudioUpload() {
+  isUploading = false;
+  uploadAudioBtn.disabled = false;
+  recordBtn.disabled = !currentPath;
+  setTimeout(() => { uploadProgressBar.style.display = 'none'; }, 1500);
+}
+
+// ---------- Panel "Modelo de transcripción" (modelo + tamaño de fragmento) ----------
+let availableModels = [];
+
+function populateModelSelect(selectEl, selectedFilename) {
+  selectEl.innerHTML = '';
+  availableModels.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m.filename;
+    opt.textContent = `${m.filename} (${m.size_mb} MB)`;
+    selectEl.appendChild(opt);
+  });
+  selectEl.value = selectedFilename;
+}
+
+function updateModelNote(selectEl, noteEl) {
+  const model = availableModels.find(m => m.filename === selectEl.value);
+  noteEl.textContent = model ? model.quality_note : '';
+}
+
+transcriptionSettingsBtn.addEventListener('click', async () => {
+  transcriptionModalOverlay.classList.add('open');
+  transcriptionModalStatus.textContent = 'Cargando…';
+  try {
+    const [modelsRes, settingsRes] = await Promise.all([
+      fetch('/api/whisper-models'),
+      fetch('/api/transcription-settings')
+    ]);
+    const modelsData = await modelsRes.json();
+    const settings = await settingsRes.json();
+    availableModels = modelsData.models;
+
+    populateModelSelect(liveModelSelect, settings.live_model);
+    populateModelSelect(uploadModelSelect, settings.upload_model);
+    updateModelNote(liveModelSelect, liveModelNote);
+    updateModelNote(uploadModelSelect, uploadModelNote);
+
+    const [liveMin, liveMax] = modelsData.live_chunk_range;
+    liveChunkInput.min = liveMin;
+    liveChunkInput.max = liveMax;
+    liveChunkInput.value = settings.live_chunk_seconds;
+    liveChunkValue.textContent = settings.live_chunk_seconds;
+
+    const [upMin, upMax] = modelsData.upload_chunk_range;
+    uploadChunkInput.min = upMin;
+    uploadChunkInput.max = upMax;
+    uploadChunkInput.value = settings.upload_chunk_seconds;
+    uploadChunkValue.textContent = settings.upload_chunk_seconds;
+
+    transcriptionModalStatus.textContent = '';
+  } catch (e) {
+    transcriptionModalStatus.textContent = 'No se pudo cargar la configuración.';
+  }
+});
+
+liveModelSelect.addEventListener('change', () => updateModelNote(liveModelSelect, liveModelNote));
+uploadModelSelect.addEventListener('change', () => updateModelNote(uploadModelSelect, uploadModelNote));
+liveChunkInput.addEventListener('input', () => { liveChunkValue.textContent = liveChunkInput.value; });
+uploadChunkInput.addEventListener('input', () => { uploadChunkValue.textContent = uploadChunkInput.value; });
+
+function closeTranscriptionModal() {
+  transcriptionModalOverlay.classList.remove('open');
+}
+transcriptionModalClose.addEventListener('click', closeTranscriptionModal);
+transcriptionModalOverlay.addEventListener('click', (e) => {
+  if (e.target === transcriptionModalOverlay) closeTranscriptionModal();
+});
+
+transcriptionSaveBtn.addEventListener('click', async () => {
+  transcriptionSaveBtn.disabled = true;
+  transcriptionModalStatus.textContent = 'Guardando…';
+  try {
+    const res = await fetch('/api/transcription-settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        live_model: liveModelSelect.value,
+        upload_model: uploadModelSelect.value,
+        live_chunk_seconds: parseInt(liveChunkInput.value, 10),
+        upload_chunk_seconds: parseInt(uploadChunkInput.value, 10)
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'error desconocido');
+    transcriptionModalStatus.textContent = '✓ Guardado. Se usa desde la próxima grabación o subida.';
+  } catch (e) {
+    transcriptionModalStatus.textContent = 'Error: ' + e.message;
+  } finally {
+    transcriptionSaveBtn.disabled = false;
+  }
+});
+
+// ---------- Panel "Configurar audio" (con sonido / sin sonido) ----------
+function describeOutputStatus(data) {
+  if (data.mode === 'audible') return `🔊 Con sonido — combinando BlackHole + ${data.device_name || 'tus bocinas'}.`;
+  if (data.mode === 'silent') return '🔇 Sin sonido — se transcribe igual, pero no escuchas nada por tus bocinas.';
+  if (data.mode === 'normal') return `🔈 Salida normal (${data.device_name || 'tus bocinas'}) — sin BlackHole, útil si vas a grabar con el micrófono.`;
+  return '⚠ Estado desconocido.';
+}
+
+async function refreshAudioModalStatus() {
+  const res = await fetch('/api/audio-output-status');
+  const data = await res.json();
+  audioModalStatus.textContent = describeOutputStatus(data);
+  speakerSwitch.checked = data.mode === 'audible';
+  return data;
+}
+
+setupAudioBtn.addEventListener('click', async () => {
+  audioModalOverlay.classList.add('open');
+  audioModalStatus.textContent = 'Comprobando estado…';
+  speakerSwitch.disabled = true;
+  try {
+    await refreshAudioModalStatus();
+  } catch (e) {
+    audioModalStatus.textContent = 'No se pudo comprobar el estado del audio.';
+  } finally {
+    speakerSwitch.disabled = false;
+  }
+});
+
+function closeAudioModal() {
+  audioModalOverlay.classList.remove('open');
+}
+audioModalClose.addEventListener('click', closeAudioModal);
+audioModalOverlay.addEventListener('click', (e) => {
+  if (e.target === audioModalOverlay) closeAudioModal();
+});
+
+speakerSwitch.addEventListener('change', async () => {
+  const wantAudible = speakerSwitch.checked;
+  speakerSwitch.disabled = true;
+  audioModalStatus.textContent = wantAudible ? 'Activando bocinas…' : 'Desactivando bocinas…';
+  try {
+    const res = await fetch(wantAudible ? '/api/setup-audio' : '/api/setup-audio-silent', { method: 'POST' });
+    const data = await res.json();
+    if (!data.success) alert(data.message);
+    await refreshAudioModalStatus();
     checkStatus();
   } catch (e) {
-    alert('No se pudo configurar el audio automáticamente. Hazlo a mano en Configuración de Audio MIDI.');
+    alert('No se pudo cambiar el modo de salida de audio.');
+    speakerSwitch.checked = !wantAudible;
   } finally {
-    setupAudioBtn.disabled = false;
-    setupAudioBtn.textContent = '⚙ Configurar audio';
+    speakerSwitch.disabled = false;
   }
 });
 
 // ---------- Grabar / detener ----------
 recordBtn.addEventListener('click', () => {
-  if (!currentClass) return;
+  if (!currentPath) return;
+  if (!isRecording && isUploading) {
+    alert('Espera a que termine de transcribir el audio subido antes de grabar en vivo.');
+    return;
+  }
   isRecording ? stopRecording() : startRecording();
 });
 
 function startRecording() {
   const deviceIndex = deviceSelect.value;
   const deviceQuery = deviceIndex !== '' ? `?device=${encodeURIComponent(deviceIndex)}` : '';
-  ws = new WebSocket(`ws://${location.host}/ws/${encodeURIComponent(currentCourse)}/${encodeURIComponent(currentClass)}${deviceQuery}`);
+  ws = new WebSocket(`ws://${location.host}/ws/record/${encodePath(currentPath)}${deviceQuery}`);
 
   ws.onopen = () => {
     recordBtn.disabled = true; // se habilita cuando confirme el status
@@ -691,12 +1665,12 @@ function startRecording() {
       isRecording = false;
       recordBtn.classList.remove('recording');
       recordBtnLabel.textContent = 'Grabar';
-      statusText.textContent = `${currentCourse} / ${prettifyFilename(currentClass)}`;
+      statusText.textContent = `${parentOf(currentPath).split('/').pop() || 'Workspace'} / ${prettifyFilename(currentPath.slice(currentPath.lastIndexOf('/') + 1))}`;
       levelMeter.style.display = 'none';
       levelFill.style.width = '0%';
       deviceSelect.disabled = false;
     } else if (msg.type === 'line') {
-      appendLiveLine(`**[${msg.timestamp}]** ${msg.text}`);
+      appendLiveLine(`**[${msg.timestamp}]** ${msg.text}`, msg.line_index);
     } else if (msg.type === 'level') {
       levelFill.style.width = msg.percent + '%';
     } else if (msg.type === 'error') {
@@ -724,7 +1698,7 @@ function stopRecording() {
   }
 }
 
-loadCourses();
+loadTree();
 </script>
 
 </body>
